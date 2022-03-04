@@ -27,3 +27,4 @@ Swiftは、型安全なプログラミング言語です。型安全な言語で
 let maximumNumberOfLoginAttempts = 10
 var currentLoginAttempt = 0
 ```
+
