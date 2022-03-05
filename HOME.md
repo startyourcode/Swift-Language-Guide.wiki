@@ -1,0 +1,1 @@
+Swift Language Guideの日本語訳
