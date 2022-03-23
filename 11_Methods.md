@@ -1,7 +1,12 @@
-# インスタンスメソッド
-Methods
+# メソッド
+_Methods_
 
-# Instance Methods
+
+
+# インスタンスメソッド
+_Instance Methods_
+
+
 
 ```Swift
 class Counter {
