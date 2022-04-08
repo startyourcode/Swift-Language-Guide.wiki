@@ -36,13 +36,13 @@ show(photo)
 
 
 > NOTE\
->
-```Swift
-func listPhotos(inGallery name: String) async throws -> [String] {
-    try await Task.sleep(nanoseconds: 2 * 1_000_000_000)  // Two seconds
-    return ["IMG001", "IMG99", "IMG0404"]
-}
-```
+> 　
+> ```Swift
+> func listPhotos(inGallery name: String) async throws -> [String] {
+>     try await Task.sleep(nanoseconds: 2 * 1_000_000_000)  // Two seconds
+>     return ["IMG001", "IMG99", "IMG0404"]
+> }
+> ```
 >
 
 # Asynchronous Sequences
