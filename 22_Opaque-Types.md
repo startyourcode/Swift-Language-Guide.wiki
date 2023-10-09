@@ -5,11 +5,11 @@ _不明瞭型と囲み型_
 
 値の型情報を隠すために、Swiftは2つの方法を提供する。
 不明瞭型（Opaque Type）と囲み型（Boxed Type）。 
-型情報を隠蔽することで、「返り値がどんな型であるか」を知らなくてもモジュールを利用できるようになる。
+型情報を隠蔽することで、「返り値のデータ型」を気にすることなくモジュールを利用できる。
 
 返り値が不明瞭型の関数またはメソッドは、その返り値の型情報を隠蔽する。
-関数の返り値の型として具体的な型を提供する代わりに、準拠しているプロトコルの観点から返り値を記述する。 
-不明瞭型は「その型が何か」を認識している（コンパイラは型情報にアクセスできるが、モジュールのクライアントはアクセスできない）。
+不明瞭型を返す関数では「返り値に具体的な型を指定する」のではなく、その型が「どのプロトコルに適合しているか」を記述する。 
+不明瞭型自体は「値の具体的な型」を認識している（コンパイラは型情報にアクセスできるが、モジュールのクライアントはアクセスできない）。
 
 囲みプロトコル型は指定のプロトコルに準拠していれば、どんな型のインスタンスでも格納できる。
 囲み型プロトコル型は「それがどんな型なのか」を認識しない。
@@ -19,16 +19,17 @@ _不明瞭型と囲み型_
 _不明瞭型が解決できること_
 
 ここでは例として、「ASCIIアートを描画するモジュール」の作成する。
-`draw()`関数は、文字列で表現された「ASCIIアートの基本的な図形」を返す。
+モジュールの基本用途は、文字列で表現された「ASCIIアートの基本的な図形」を返す`draw()`関数。
 この`draw()`関数は`Shape`プロトコルの要件になっている。
 
-```swift:
-// Shapeプロトコルに適合するには、draw()メソッドを実装する必要がある
+```swift:ASCIIアートのモジュール
+// +++ モジュール側 +++
+// Shapeプロトコルに適合する型は、図形であることを保証する
 protocol Shape {
     func draw() -> String
 }
 
-// 三角形
+// 三角形をモデル化した構造体
 // draw()メソッドを実装しているので、型はShapeプロトコルに適合している
 struct Triangle: Shape {
     var size: Int
@@ -41,7 +42,8 @@ struct Triangle: Shape {
     }
 }
 
-// 小さな三角形のASCIIアート
+// +++ モジュールを利用するコード +++
+// smallTriangle is type of `Triangle`
 let smallTriangle = Triangle(size: 3)
 print(smallTriangle.draw())
 // *
@@ -49,13 +51,14 @@ print(smallTriangle.draw())
 // ***
 ```
 
-以下のコードが示すように、実装にジェネリクスを利用すれば、図形を垂直に反転させることもできる。
+以下のコードが示すように、実装にジェネリクスを利用すれば、どんな図形でも垂直に反転させることができる。
 しかし、この手法には重大な制限がある。
-反転した結果は、それを作成するために使用されたジェネリック型が丸見えになっている。
+反転した結果、それを作成するために使用した図形のジェネリック型が丸見えになっている。
 
 ```swift:
+// +++ モジュール側 +++
 // ジェネリクスで実装された、図形の反転
-// Shapeプロトコルに準拠していれば、どんな図形でも反転できる
+// Shapeプロトコルに準拠していれば、どんな図形でも反転できるジェネリック型
 struct FlippedShape<T: Shape>: Shape {
     var shape: T
     func draw() -> String {
@@ -64,6 +67,9 @@ struct FlippedShape<T: Shape>: Shape {
     }
 }
 
+// +++ ジュールを利用するコード +++
+// flippedTriangle is type of FrippedShape<Triangle>
+// 型パラメータを見ると、モジュールの呼び出し側から「元の図形が`Triangle`だった」ことがわかる
 let flippedTriangle = FlippedShape(shape: smallTriangle)
 print(flippedTriangle.draw())
 // ***
@@ -71,12 +77,12 @@ print(flippedTriangle.draw())
 // *
 ```
 
-例えは、以下のコードで定義している`JoinedShape<T：Shape、U：Shape>`型は、2つの図形を垂直に結合する。
-この実装で「反転した三角形」を「別の三角形」と結合すると、返り値の型は`JoinedShape<FlippedShape<Triangle>, Triangle>`になる。
+例えは、以下のコードで定義している`JoinedShape<T：Shape、U：Shape>`型は、2つの図形を垂直に合体する。
+この実装で「反転した三角形」を「別の三角形」と結合すると、返り値の型は`JoinedShape<Triangle, FlippedShape<Triangle>>`になる。
 
 ```swift:
-// 図形と図形を結合する
-// ただし、それぞれの図形はShapeプロトコルに適合していること
+// 図形の合体をモデル化した構造体
+// Shapeプロトコルに適合した図形なら、どんな図形でも合体できるジェネリック型
 struct JoinedShape<T: Shape, U: Shape>: Shape {
     var top: T
     var bottom: U
@@ -85,7 +91,9 @@ struct JoinedShape<T: Shape, U: Shape>: Shape {
     }
 }
 
-// 定数joinedTrianglesは、JoinedShape<FlippedShape<Triangle>, Triangle>型だと分かる
+// +++++ モジュールを利用するコード +++++
+// 定数joinedTrianglesはJoinedShape<Triangle, FlippedShape<Triangle>>型
+// 型パラメータを見ると、モジュールの呼び出し側から「三角形と反転三角形を合体した」ことがわかる
 let joinedTriangles = JoinedShape(top: smallTriangle, bottom: flippedTriangle)
 print(joinedTriangles.draw())
 // *
@@ -96,32 +104,36 @@ print(joinedTriangles.draw())
 // *
 ```
 
-図形の作成に関する詳細情報を公開すると、返り値の型を正確に指定する必要があるため、ASCIIアートモジュールのインターフェイスの公開すべきではない型がリークされてしまうかもしれない。
-モジュール内のコードは、さまざまな方法で同じ図形を構築する可能性があり、図形を使用するモジュール外のコードは、変換に関する実装の詳細を説明する必要はない。
-`JoinedShape`型や`FlippedShape`型はラッパーに過ぎず、モジュールのユーザーにとって重要ではないので、表示されるべきではない。
-モジュールの公開インターフェイスは「図形の結合や反転などの操作」で構成され、それらの操作をした結果は新しい`Shape`値を返す。
+作成された図形の型が公開されていると、モジュールの利用者はその図形を扱う際に「それがどんな型だったか」を正確に意識する必要がある。
+返り値型が丸見えだと、ASCIIアートのモジュールの公開すべきではない型が外部に漏洩する。
+モジュール内のコードは、さまざまな方法で同じ図形を構築できる方が良い。
+一方で、モジュール外のコードが図形を扱うにあたっては、図形の詳細な型情報を意識させたくない。
+`JoinedShape`型や`FlippedShape`型は「元になった図形」をラップしているに過ぎない。
+このようなラッパー型はモジュールのユーザーにとって重要ではないので、公開されるべきではない。
+モジュールが公開するインターフェイスは「図形の結合や反転などの操作」で構成することにして、操作結果は「新しい`Shape`値を返す」のが良い。
 
 # Returning an Opaque Type
 _不明瞭型を返す_
 
-不明瞭型は「ジェネリック型の反対」と考えることができる。
-ジェネリック型を使った関数の呼び出しコードでは「それがどんな型であるか」を意識せずに、関数のパラメータを選択して値を返すことができる。
+不明瞭型は「逆のジェネリック型」と考えることができる。
+ジェネリック関数の呼び出す際は、そのパラメータが「どんな型であるか」を意識せずに値を指定でき、実装から抽象化した方法で値を返すことができる。
 例えば、次の`max(_:_:)`関数はジェネリクスを利用しているので、「パラメータと返り値がどんな型になるか」は呼び出し側のコード次第ということ。
 
-```swift:
+```swift:max(_:_:)関数の宣言
 func max<T>(_ x: T, _ y: T) -> T where T: Comparable { ... }
 ```
 
 `max(_:_:)`関数を呼び出す時に指定する`x`と`y`の値によって、`T`の具体的な型が決まる。
 `x`と`y`を指定する際は、「`Comparable`プロトコルに適合した型」ならどんな値でも使用できる。
 `max(_:_:)`関数の実装はジェネリクスを利用しているので、呼び出し側がどんな型を指定しても問題ない。
-ただし、`max(_:_:)`の実装で使用できるのは、すべての`Comparable`型が共有する機能のみ。
+ただし、`max(_:_:)`の実装で使用できる機能は、`Comparable`型が共用するものに限られる。
 
 不明瞭型の値を返す関数では、これらの役割は反対になる。
 不明瞭型を使用すると、関数の実装は「呼び出し側から抽象化された方法」で返り値の型を宣言できる。
-たとえば、次の例の`makeTrapezoid()`関数は台形の図形を返すが、その図形の基となった型を公開しない。
+たとえば、次の例の`makeTrapezoid()`関数は「3つの図形を合体した台形」を返すが、その図形の基となった型を公開しない。
 
 ```swift:
+// モジュールのコード
 // 正方形をモデル化
 struct Square: Shape {
     var size: Int
@@ -132,9 +144,10 @@ struct Square: Shape {
     }
 }
 
-// 台形を返すが、返り値は不明瞭型
+// 台形を作成するための、不明瞭型を返す関数
+// 三角形、正方形、反転の三角形を垂直に合体する操作
+// いくつかのShapeな図形をラップしている
 func makeTrapezoid() -> some Shape {
-    // 三角形、正方形、反転の三角形を垂直に結合
     let top = Triangle(size: 2)
     let middle = Square(size: 2)
     let bottom = FlippedShape(shape: top)
@@ -144,6 +157,10 @@ func makeTrapezoid() -> some Shape {
     )
     return trapezoid
 }
+
+// +++++ モジュールを利用するコード +++++
+// trapezoid is type of some Shape
+// モジュールの利用者は、この台形が「3つの図形が合体した結果」だとわからない。
 let trapezoid = makeTrapezoid()
 print(trapezoid.draw())
 // *
@@ -154,38 +171,36 @@ print(trapezoid.draw())
 // *
 ```
 
-The `makeTrapezoid()` function in this example declares its return type as some `Shape`; as a result, the function returns a value of some given type that conforms to the `Shape` protocol, without specifying any particular concrete type. 
-Writing `makeTrapezoid()` this way lets it express the fundamental aspect of its public interface — the value it returns is a shape — without making the specific types that the shape is made from a part of its public interface. 
-This implementation uses two triangles and a square, but the function could be rewritten to draw a trapezoid in a variety of other ways without changing its return type.
+`makeTrapezoid()`関数は返り値の型を`some Shape`として宣言している。
+こうすることで、関数に具体的な返り値型を宣言することなく、「`Shape`プロトコルに適合した型の値」を返す。
+このような方法で`makeTrapezoid()`を書くと、作られた図形の「具体的な型情報」を隠蔽しつつ、モジュールの基本用途である「図形を返す」ことが可能になる。
+`makeTrapezoid()`関数は台形を作成するために、2つの三角形と正方形を使用した。
+この関数は、返り値型の宣言を変更することなく、他のさまざまな方法で台形を描画するように書き換えできる。
 
-This example highlights the way that an opaque return type is like the reverse of a generic type. The code inside `makeTrapezoid()` can return any type it needs to, as long as that type conforms to the `Shape` protocol, like the calling code does for a generic function. The code that calls the function needs to be written in a general way, like the implementation of a generic function, so that it can work with any `Shape` value that’s returned by `makeTrapezoid()`.
+この例は、不明瞭な返り値型が「逆ジェネリクスといえる」ことを強調している。
+`makeTrapezoid()`関数が「`Shape`プロトコルに適合していれば、どんな型の値でも返すことができる」のは、ジェネリック関数の呼び出しコードでパラメータを指定するのと似ている（例えば、`max(_:_:)`関数を呼び出す際は、`Comparable`ならどんな型の値でも指定できる）。
+`makeTrapezoid()`関数が返す「何かしらの`Shape`値」を呼び出し側で処理するには、関数を呼び出す際に「ジェネリック関数の実装のようにジェネリクスを利用した方法」で記述する必要がある。
 
-You can also combine opaque return types with generics. The functions in the following code both return a value of some type that conforms to the `Shape` protocol.
-
-この例の`makeTrapezoid()`関数は、その返り値の型を`some Shape`として宣言している。
-その結果、関数は具体的な型を指定することなく、「`Shape`プロトコルに適合した型の値」を返す。
-このような方法で`makeTrapezoid()`を書くと、公開インターフェイスから作られた特定の図形の型を隠蔽したまま、「図形を返す」という公開インターフェイスの基本的な側面を表現できる。
-この実装では2つの三角形と正方形を使用するが、関数は返り値の型を変更することなく、他のさまざまな方法で台形を描画するように書き換えることができる。
-
-上の例は、不明瞭な返り値型が「ジェネリクスの反対のようなものである」ことを強調している。
-ジェネリック関数を呼び出すコードのように、`makeTrapezoid()`関数のボディでは、その型が`Shape`プロトコルに適合している限り、どんな型の値でも返すことができる。
-`makeTrapezoid()`関数が返す任意の`Shape`値を処理するには、この関数の呼び出しコードを「ジェネリック関数の実装のようにジェネリクスを利用した方法」で記述する必要がある。
-
-不明瞭な返り値型とジェネリクスを組み合わせることもできる。
-次の`join(_:_:)`関数は「`Shape`プロトコルに適合した何らかの型」の値を返す。
+以下の例では、不明瞭な返り値型とジェネリクスを組み合わせるて利用する。
+`flip(_:)`関数と`join(_:_:)`関数は、いずれも「`Shape`プロトコルに適合した何らかの型」の値を返す。
 
 ```swift:
+// ある図形の反転操作を行う、不明瞭な値（some Shape型）を返す関数
 // FlippedShape(_:)型を不明瞭型でラップしただけ
 func flip<T: Shape>(_ shape: T) -> some Shape {
+    // FlippedShape<T>値を返すが、呼び出し側にはsome Shapeに見える
     return FlippedShape(shape: shape)
 }
 
+// 2つの図形の合体操作を行う、不明瞭な値（some Shape型）を返す関数
 // JoinShape(_:_:)型を不明瞭型でラップしただけ
 func join<T: Shape, U: Shape>(_ top: T, _ bottom: U) -> some Shape {
-    return　JoinedShape(top: top, bottom: bottom)
+    // JoinedShape<T, U>値を返すが、呼び出し側にはsome Shapeに見える
+    return JoinedShape(top: top, bottom: bottom)
 }
 
-// 定数opaqueJoinedTrianglesの型は不明瞭
+// 定数opaqueJoinedTrianglesはsome Shape型
+// 本当は、JoinedShape<Triangle, FlippedShape<Triangle>>型
 let opaqueJoinedTriangles = join(smallTriangle, flip(smallTriangle))
 print(opaqueJoinedTriangles.draw())
 // *
@@ -196,54 +211,58 @@ print(opaqueJoinedTriangles.draw())
 // *
 ```
 
-The value of `opaqueJoinedTriangles` in this example is the same as joinedTriangles in the generics example in the [The Problem That Opaque Types Solve]() section earlier in this chapter. 
-However, unlike the value in that example, `flip(_:)` and `join(_:_:)` wrap the underlying types that the generic shape operations return in an opaque return type, which prevents those types from being visible. 
-Both functions are generic because the types they rely on are generic, and the type parameters to the function pass along the type information needed by `FlippedShape` and `JoinedShape`.
-
-If a function with an opaque return type returns from multiple places, all of the possible return values must have the same type. For a generic function, that return type can use the function’s generic type parameters, but it must still be a single type. For example, here’s an invalid version of the shape-flipping function that includes a special case for squares:
-
-この例の`opaqueJoinedTriangles`の値は、この章の前半の[不明瞭型が解決できること]()セクションのジェネリック例の`joinedTriangles`と同じ。
-ただし、その例の値とは異なり、`flip(_:)`と`join(_:_:)`は、ジェネリックな図形操作が返す基礎となる型を不明瞭な返り値型でラップし、それらの型が表示されないようにする。
+定数`opaqueJoinedTriangles`は、この章の[不明瞭型が解決できること](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/opaquetypes#The-Problem-That-Opaque-Types-Solve)セクションでジェネリクスの例に挙げた定数`joinedTriangles`と同じ図形。
+ただし、`flip(_:)`関数と`join(_:_:)`関数が「図形操作のジェネリック関数が返す値」を不明瞭型でラップし、それらの型情報を隠蔽している点が異なる。
 `flip(_:)`と`join(_:_:)`はジェネリック関数。
-依存する型はジェネリックであり、関数への型パラメータは`FlipperdShape`と`JoinedShape`に必要な型情報を渡すため、両方の関数はジェネリック。
+どちらの関数もジェネリック型をラップしているので、関数の型パラメータは`FlipperdShape`型と`JoinedShape`型に必要な型情報を渡すことができる。
 
-返り値が不明瞭な型の関数が複数の場所から戻る場合、可能な返り値はすべて同じ型であること。
-ジェネリック関数の場合、その返り値型は関数のジェネリック型パラメータを使用できるが、それでも単一の型でなければならない。
-次に示す例は、正方形の特別なケースを含む図形を反転する関数の無効なバージョン。
+なお、「不明瞭型の値を返す関数」に複数の`return`ステートメントがある場合、それらが返す値は「型をすべて同じにする」必要がある。
+ジェネリック関数の場合、その返り値型はジェネリクスの型パラメータを使用できるが、それでも共通の型でなければならない。
+次の例では、正方形の特殊条件を含んだ、図形を反転する関数の無効なバージョンを示す。
 
-```swift:
+```swift:不明瞭型を返す関数の無効なバージョン
+// 関数の返り値型が一致していないので無効
 func invalidFlip<T: Shape>(_ shape: T) -> some Shape {
-    if shape is Square {
-        return shape // Error: 返り値型が一致しない
+    // 正方形は反転しても無意味なので、そのまま返す
+    if shape is Square {        
+        return shape // Error: 返り値型（Square型）が他のreturnと一致しない
     }
-    return FlippedShape(shape: shape) // Error: 返り値型が一致しない
+    return FlippedShape(shape: shape) // Error: 返り値型（FlippedShape型）が他のreturnと一致しない
 }
 ```
 
-If you call this function with a `Square`, it returns a `Square`; otherwise, it returns a `FlippedShape`. This violates the requirement to return values of only one type and makes `invalidFlip(_:)` invalid code. One way to fix `invalidFlip(_:)` is to move the special case for squares into the implementation of `FlippedShape`, which lets this function always return a `FlippedShape` value:
+仮に、この関数を呼び出して`Square`値を渡すと、関数は`Square`型の値をそのまま返すことになる。
+それ以外の場合、`FlippedShape`型の値を返すことになる。
+これは「関数は共通の型の値を返す」という要件に違反しているため、`invalidFlip(_:)`関数は不正なコードとみなされる。
+`invalidFlip(_:)`関数を修正する方法のひとつは、正方形の特殊条件を`FlippedShape`型の実装に移動すること。
+そうすれば、`invalidFlip(_:)`関数は常に`FlippedShape`値を返すことができるようになる。
 
 ```swift:
+// 作成するインスタンスは常にFlippedShape型
 struct FlippedShape<T: Shape>: Shape {
     var shape: T
     func draw() -> String {
-        if shape is Square {
-           return shape.draw()
-        }
+        if shape is Square { return shape.draw() }  // 移動してきた、正方形の特殊条件
         let lines = shape.draw().split(separator: "\n")
         return lines.reversed().joined(separator: "\n")
     }
 }
 ```
 
-The requirement to always return a single type doesn’t prevent you from using generics in an opaque return type. Here’s an example of a function that incorporates its type parameter into the underlying type of the value it returns:
+「常に単一の型を返す」という要件は、不明瞭型の返り値におけるジェネリクスの使用を禁止するものではない。
+次に示すのは、返り値の基礎となる型に型パラメータを組み込む関数の例。
 
 ```swift:
+// 指定の回数だけ、図形を並べる
+// 「Collectionに適合した何らかの型」の値を返す
 func `repeat`<T: Shape>(shape: T, count: Int) -> some Collection {
-    return Array<T>(repeating: shape, count: count)
+    return Array<T>(repeating: shape, count: count)     // 返り値にジェネリクスのTを使用できる
 }
 ```
 
-In this case, the underlying type of the return value varies depending on T: Whatever shape is passed it, `repeat(shape:count:)` creates and returns an array of that shape. Nevertheless, the return value always has the same underlying type of `[T]`, so it follows the requirement that functions with opaque return types must return values of only a single type.
+`repeat(shape:count:)`関数が返す値は、基礎となる`T`によって異なる。
+渡された図形の型`T`が何であれ、`repeat(shape:count:)`関数は「その図形の配列」を作成して返す。
+そういうわけで返り値は常に`[T]`型になるので、不明瞭型の値を返す関数は「常に単一の型を返す」という要件を満たしている。
 
 # Boxed Protocol Types
 _Boxedプロトコル型_
